@@ -4,6 +4,11 @@ on:
   schedule:
     - cron: "17 7 * * *"   # todos los días ~08:17 (invierno) / 09:17 (verano), hora de Madrid
   workflow_dispatch:        # botón "Run workflow" para lanzarlo a mano
+    inputs:
+      prueba_telegram:
+        description: "Solo enviar un mensaje de prueba a Telegram"
+        type: boolean
+        default: false
 
 permissions:
   contents: write           # para guardar seen.json en el repo
@@ -31,7 +36,12 @@ jobs:
           IDEALISTA_API_SECRET: ${{ secrets.IDEALISTA_API_SECRET }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-        run: python bot.py
+        run: |
+          if [ "${{ inputs.prueba_telegram }}" = "true" ]; then
+            python bot.py --prueba-telegram
+          else
+            python bot.py
+          fi
 
       - name: Guardar anuncios ya vistos
         if: always()

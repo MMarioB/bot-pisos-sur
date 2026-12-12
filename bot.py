@@ -14,6 +14,7 @@ Uso:
   python bot.py              # ejecución normal
   python bot.py --dry-run    # no envía a Telegram ni guarda; imprime por pantalla
   python bot.py --mock f.json  # usa una respuesta de la API guardada (pruebas)
+  python bot.py --prueba-telegram  # solo envía un mensaje de prueba
 """
 from __future__ import annotations
 
@@ -219,7 +220,15 @@ def main() -> None:
     ap.add_argument("--dry-run", action="store_true",
                     help="No envía a Telegram ni guarda vistos")
     ap.add_argument("--mock", help="Fichero JSON con una respuesta de la API")
+    ap.add_argument("--prueba-telegram", action="store_true",
+                    help="Solo envía un mensaje de prueba a Telegram")
     args = ap.parse_args()
+
+    if args.prueba_telegram:
+        enviar_telegram("✅ <b>Bot de pisos zona sur conectado.</b>\n"
+                        "Cuando tengas la clave de Idealista empezarás a recibir anuncios aquí.")
+        print("Mensaje de prueba enviado")
+        return
 
     cfg = cargar_config()
     if args.mock:

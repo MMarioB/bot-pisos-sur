@@ -234,6 +234,9 @@ def main() -> None:
     if args.mock:
         anuncios = json.loads(Path(args.mock).read_text(encoding="utf-8"))["elementList"]
     else:
+        if not os.environ.get("IDEALISTA_API_KEY", "").strip():
+            print("Aún no hay clave de Idealista (IDEALISTA_API_KEY): no se busca nada hoy.")
+            return
         anuncios = descargar_anuncios(cfg)
 
     vistos = cargar_vistos()

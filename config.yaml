@@ -1,0 +1,62 @@
+# ─────────────────────────────────────────────────────────────
+#  Configuración del bot de alquileres – Zona sur de Madrid
+# ─────────────────────────────────────────────────────────────
+
+# Filtros que se envían a la API de Idealista
+filtros:
+  # "furnishedKitchen" = SOLO cocina equipada (el resto sin amueblar)
+  amueblado: furnishedKitchen
+  precio_max: null        # p. ej. 1100  (null = sin límite)
+  precio_min: null
+  tamano_min: null        # m² mínimos, p. ej. 60
+  habitaciones_min: null  # p. ej. 2  (Idealista acepta 0,1,2,3,4)
+  # Antigüedad de los anuncios: T = último día, Y = últimos 2 días,
+  # W = última semana, M = último mes
+  desde: Y
+
+# Búsquedas por círculo (centro "lat,lon" + radio en metros).
+# Un único círculo grande cubre todo el sur y ahorra cuota de la API
+# (la API gratuita suele dar ~100 peticiones al mes).
+busquedas:
+  - nombre: Sur de Madrid
+    centro: "40.3200,-3.7300"   # entre Getafe y Leganés
+    distancia: 16000
+
+# Máximo de páginas (50 anuncios cada una) por búsqueda y ejecución.
+# Cada página = 1 petición a la API.
+paginas_max: 2
+
+# Sólo se avisan los anuncios de estas zonas (se ignoran tildes y mayúsculas)
+municipios:
+  - Getafe
+  - Leganés
+  - Alcorcón
+  - Móstoles
+  - Fuenlabrada
+  - Parla
+  - Pinto
+  - Valdemoro
+  - Humanes de Madrid
+  - Arroyomolinos
+  - Moraleja de Enmedio
+
+distritos_madrid:
+  - Arganzuela
+  - Carabanchel
+  - Latina
+  - Usera
+  - Villaverde
+  - Puente de Vallecas
+  - Villa de Vallecas
+
+# Red de seguridad: descarta anuncios cuyo texto diga que está amueblado
+# entero (por si el anunciante marcó mal el filtro). Deja la lista vacía
+# para desactivarlo.
+excluir_si_contiene:
+  - totalmente amueblado
+  - completamente amueblado
+  - amueblado completo
+  - completamente equipado y amueblado
+
+# Tope de mensajes de Telegram por ejecución (evita avalanchas el primer día)
+avisos_max: 40

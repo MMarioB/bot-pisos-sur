@@ -9,7 +9,7 @@ filtros:
   precio_max: 1300        # €/mes (null = sin límite)
   precio_min: null
   tamano_min: null        # m² mínimos, p. ej. 60
-  habitaciones_min: null  # p. ej. 2  (Idealista acepta 0,1,2,3,4)
+  habitaciones_min: 2     # 2 o más (null = sin mínimo)
   # Antigüedad de los anuncios: T = último día, Y = últimos 2 días,
   # W = última semana, M = último mes
   desde: Y

@@ -6,7 +6,7 @@
 filtros:
   # "furnishedKitchen" = SOLO cocina equipada (el resto sin amueblar)
   amueblado: furnishedKitchen
-  precio_max: 1300        # €/mes (null = sin límite)
+  precio_max: 1400        # €/mes (null = sin límite)
   precio_min: null
   tamano_min: null        # m² mínimos, p. ej. 60
   habitaciones_min: 2     # 2 o más (null = sin mínimo)

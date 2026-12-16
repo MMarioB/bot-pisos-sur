@@ -6,15 +6,18 @@ Busca en la API oficial de Idealista pisos en alquiler con SOLO la cocina
 equipada (resto sin amueblar), filtra por municipios/distritos del sur y
 envía los anuncios nuevos por Telegram.
 
-Variables de entorno necesarias:
-  IDEALISTA_API_KEY, IDEALISTA_API_SECRET
-  TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
+Fuentes de anuncios (se usan las que tengan credenciales):
+  - API de Idealista:  IDEALISTA_API_KEY, IDEALISTA_API_SECRET
+  - Alertas por email: GMAIL_USER, GMAIL_APP_PASSWORD
+Avisos: TELEGRAM_BOT_TOKEN, TELEGRAM_CHAT_ID
 
 Uso:
   python bot.py              # ejecución normal
   python bot.py --dry-run    # no envía a Telegram ni guarda; imprime por pantalla
   python bot.py --mock f.json  # usa una respuesta de la API guardada (pruebas)
   python bot.py --prueba-telegram  # solo envía un mensaje de prueba
+  python bot.py --solo-correo  # no usa la API (para ejecuciones frecuentes)
+  python bot.py --eml f.eml --dry-run  # prueba con un email guardado
 """
 from __future__ import annotations
 
@@ -31,6 +34,8 @@ from pathlib import Path
 
 import requests
 import yaml
+
+import correo
 
 ROOT = Path(__file__).resolve().parent
 CONFIG_FILE = ROOT / "config.yaml"
@@ -149,12 +154,29 @@ def descargar_anuncios(cfg: dict) -> list[dict]:
 
 # ───────────────────────── filtros propios ─────────────────────────
 def en_zona_sur(a: dict, cfg: dict) -> bool:
+    if a.get("origen") == "correo":
+        return True  # la zona ya la define tu búsqueda guardada en Idealista
     municipios = {norm(m) for m in cfg.get("municipios", [])}
     distritos = {norm(d) for d in cfg.get("distritos_madrid", [])}
     muni = norm(a.get("municipality"))
     if muni == "madrid":
         return norm(a.get("district")) in distritos
     return muni in municipios
+
+
+def cumple_filtros(a: dict, cfg: dict) -> bool:
+    """Precio y habitaciones (la API ya los aplica; para los emails lo hacemos aquí)."""
+    f = cfg.get("filtros", {})
+    precio, hab = a.get("price"), a.get("rooms")
+    if f.get("precio_max") and precio and precio > f["precio_max"]:
+        return False
+    if f.get("precio_min") and precio and precio < f["precio_min"]:
+        return False
+    if f.get("habitaciones_min") and hab is not None and hab < f["habitaciones_min"]:
+        return False
+    if f.get("tamano_min") and a.get("size") and a["size"] < f["tamano_min"]:
+        return False
+    return True
 
 
 def parece_amueblado(a: dict, cfg: dict) -> bool:
@@ -182,6 +204,8 @@ def formatear(a: dict) -> str:
         detalles.append("ascensor")
     if (a.get("parkingSpace") or {}).get("hasParkingSpace"):
         detalles.append("garaje")
+    if a.get("detalles_txt"):
+        detalles = [a["detalles_txt"]]
 
     precio = a.get("price")
     precio_txt = f"{precio:,.0f} €/mes".replace(",", ".") if precio else "Precio ?"
@@ -189,7 +213,7 @@ def formatear(a: dict) -> str:
         f"🏠 <b>{e(precio_txt)}</b> · {e(zona)}",
         e(a.get("address") or ""),
         e(" · ".join(detalles)),
-        "🍳 Solo cocina equipada",
+        "🍳 Solo cocina equipada" if a.get("solo_cocina", True) else "",
     ]
     desc = (a.get("description") or "").strip()
     if desc:
@@ -220,24 +244,36 @@ def main() -> None:
     ap.add_argument("--dry-run", action="store_true",
                     help="No envía a Telegram ni guarda vistos")
     ap.add_argument("--mock", help="Fichero JSON con una respuesta de la API")
+    ap.add_argument("--eml", help="Fichero .eml de una alerta de Idealista (pruebas)")
+    ap.add_argument("--solo-correo", action="store_true",
+                    help="No consulta la API (ahorra cuota en ejecuciones frecuentes)")
     ap.add_argument("--prueba-telegram", action="store_true",
                     help="Solo envía un mensaje de prueba a Telegram")
     args = ap.parse_args()
 
     if args.prueba_telegram:
         enviar_telegram("✅ <b>Bot de pisos zona sur conectado.</b>\n"
-                        "Cuando tengas la clave de Idealista empezarás a recibir anuncios aquí.")
+                        "Aquí te llegarán los pisos nuevos.")
         print("Mensaje de prueba enviado")
         return
 
     cfg = cargar_config()
-    if args.mock:
-        anuncios = json.loads(Path(args.mock).read_text(encoding="utf-8"))["elementList"]
+    anuncios: list[dict] = []
+    if args.mock or args.eml:
+        if args.mock:
+            anuncios += json.loads(Path(args.mock).read_text(encoding="utf-8"))["elementList"]
+        if args.eml:
+            anuncios += correo.anuncios_de_eml(Path(args.eml).read_bytes())
     else:
-        if not os.environ.get("IDEALISTA_API_KEY", "").strip():
-            print("Aún no hay clave de Idealista (IDEALISTA_API_KEY): no se busca nada hoy.")
+        hay_api = bool(os.environ.get("IDEALISTA_API_KEY", "").strip())
+        hay_correo = bool(os.environ.get("GMAIL_APP_PASSWORD", "").strip())
+        if hay_api and not args.solo_correo:
+            anuncios += descargar_anuncios(cfg)
+        if hay_correo:
+            anuncios += correo.leer_gmail()
+        if not hay_api and not hay_correo:
+            print("No hay credenciales ni de la API de Idealista ni de Gmail: nada que hacer.")
             return
-        anuncios = descargar_anuncios(cfg)
 
     vistos = cargar_vistos()
     hoy = date.today().isoformat()
@@ -248,7 +284,7 @@ def main() -> None:
         if pid in vistos or pid in ids_lote:
             continue
         ids_lote.add(pid)
-        if not en_zona_sur(a, cfg):
+        if not en_zona_sur(a, cfg) or not cumple_filtros(a, cfg):
             fuera_zona += 1
             continue
         if parece_amueblado(a, cfg):
@@ -257,7 +293,7 @@ def main() -> None:
         nuevos.append(a)
 
     print(f"Descargados: {len(anuncios)} · nuevos válidos: {len(nuevos)} · "
-          f"fuera de zona: {fuera_zona} · descartados por texto: {amueblados}")
+          f"fuera de zona/filtros: {fuera_zona} · descartados por texto: {amueblados}")
 
     nuevos.sort(key=lambda a: a.get("price") or 0)
     tope = int(cfg.get("avisos_max", 40))

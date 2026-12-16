@@ -38,6 +38,25 @@ Pídela en <https://developers.idealista.com/access-request>. Es gratis y suelen
 
 3. Ve a **Actions → Alquileres zona sur → Run workflow** para probarlo. A partir de ahí se ejecuta solo cada día sobre las 8–9 de la mañana.
 
+## Fuente alternativa: alertas por email (sin clave de la API)
+
+Si no tienes clave de la API, el bot puede leer los emails de alerta de Idealista ("¡Nuevo piso en tu búsqueda!") de tu Gmail y reenviarte a Telegram los pisos que cumplan tus filtros. Revisa el correo **cada 30 minutos, de 7 a 24 h**.
+
+1. **En Idealista**, guarda una búsqueda con el filtro *Amueblado → Solo cocina equipada* y la zona que quieras, y activa los **avisos inmediatos** por email.
+2. **En Google**, activa la verificación en dos pasos y crea una **contraseña de aplicación** en <https://myaccount.google.com/apppasswords>. Son 16 letras.
+3. **En GitHub**, añade dos secretos más:
+
+| Nombre | Valor |
+|---|---|
+| `GMAIL_USER` | tu dirección de Gmail |
+| `GMAIL_APP_PASSWORD` | la contraseña de aplicación |
+
+El bot solo **lee** los correos de idealista.com: no los borra ni los marca como leídos. Sobre ellos aplica tus filtros de `config.yaml` (precio, habitaciones, m² y frases a descartar). La zona la decide tu búsqueda guardada en Idealista.
+
+Si tienes las dos cosas (API y correo), el bot usa ambas fuentes y no repite pisos.
+
+> Consumo: en un repo privado, GitHub Actions da 2.000 minutos gratis al mes. Este horario gasta unos 1.100.
+
 ## Personalizar
 Todo se cambia en **`config.yaml`**:
 - `precio_max`, `tamano_min`, `habitaciones_min`: tu presupuesto y lo que necesitas.

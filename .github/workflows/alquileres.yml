@@ -2,7 +2,8 @@ name: Alquileres zona sur
 
 on:
   schedule:
-    - cron: "17 7 * * *"   # todos los días ~08:17 (invierno) / 09:17 (verano), hora de Madrid
+    - cron: "17 7 * * *"      # 1 vez al día: API de Idealista + correo (~08:17 hora de Madrid)
+    - cron: "*/30 6-22 * * *" # cada 30 min de 7 a 24 h: solo alertas del correo
   workflow_dispatch:        # botón "Run workflow" para lanzarlo a mano
     inputs:
       prueba_telegram:
@@ -36,9 +37,13 @@ jobs:
           IDEALISTA_API_SECRET: ${{ secrets.IDEALISTA_API_SECRET }}
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          GMAIL_USER: ${{ secrets.GMAIL_USER }}
+          GMAIL_APP_PASSWORD: ${{ secrets.GMAIL_APP_PASSWORD }}
         run: |
           if [ "${{ inputs.prueba_telegram }}" = "true" ]; then
             python bot.py --prueba-telegram
+          elif [ "${{ github.event.schedule }}" = "*/30 6-22 * * *" ]; then
+            python bot.py --solo-correo
           else
             python bot.py
           fi

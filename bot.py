@@ -316,11 +316,8 @@ def main() -> None:
         enviar_telegram(f"…y {len(nuevos) - tope} anuncios más. "
                         "Llegarán en la próxima ejecución.")
 
-    # los descartados también se marcan como vistos para no reevaluarlos
-    for a in anuncios:
-        pid = str(a.get("propertyCode"))
-        if pid not in vistos and a not in nuevos:
-            vistos[pid] = hoy
+    # Los descartados NO se marcan como vistos: si cambias los filtros
+    # (p. ej. subes el precio) se vuelven a evaluar y te llegan.
 
     if not args.dry_run:
         guardar_vistos(vistos)
